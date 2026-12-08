@@ -1,0 +1,759 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111a24">
+  <title>The Last Light — A 3D Escape Room</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700;800&display=swap');
+    :root {
+      color-scheme: dark;
+      --ink: #edf0e9;
+      --muted: #a4aba7;
+      --gold: #d7ad6a;
+      --glass: #131b20dc;
+      --line: #ffffff19;
+    }
+    * { box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; background: #10161a; }
+    body { color: var(--ink); font-family: "DM Sans", sans-serif; }
+    button { color: inherit; font: inherit; }
+    #scene { position: fixed; inset: 0; display: block; width: 100%; height: 100%; outline: none; }
+    .vignette { position: fixed; inset: 0; z-index: 1; pointer-events: none; background: radial-gradient(ellipse at center, transparent 40%, #070b0dcc 100%); }
+    .topbar { position: fixed; z-index: 3; inset: 0 0 auto; display: flex; align-items: flex-start; justify-content: space-between; padding: 27px 34px; pointer-events: none; }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .sigil { display: grid; place-items: center; width: 37px; height: 37px; border: 1px solid #d7ad6a70; border-radius: 50%; color: var(--gold); font: 18px Georgia, serif; }
+    .brand-name { font-size: 13px; font-weight: 700; letter-spacing: .23em; text-transform: uppercase; }
+    .brand-caption { margin-top: 4px; color: #b6b9b1; font: 9px "DM Mono", monospace; letter-spacing: .18em; }
+    .room-label { text-align: right; }
+    .room-kicker { color: var(--gold); font: 10px "DM Mono", monospace; letter-spacing: .2em; text-transform: uppercase; }
+    .room-name { margin-top: 4px; font-size: 16px; font-weight: 600; }
+    .side-panel { position: fixed; z-index: 3; top: 50%; right: 28px; width: 230px; padding: 17px; border: 1px solid var(--line); border-radius: 4px; background: linear-gradient(145deg, #121a20e8, #10171bd9); box-shadow: 0 12px 45px #0005; transform: translateY(-50%); }
+    .panel-heading { display: flex; align-items: center; justify-content: space-between; margin-bottom: 13px; color: #b8beb9; font: 9px "DM Mono", monospace; letter-spacing: .18em; text-transform: uppercase; }
+    .panel-heading span { color: var(--gold); }
+    .objective { margin: 0; color: #f0eee6; font-size: 13px; line-height: 1.65; }
+    .divider { height: 1px; margin: 15px 0; background: var(--line); }
+    .clue-list { display: grid; gap: 8px; }
+    .clue-item { display: flex; gap: 9px; align-items: center; color: #d6d5cc; font-size: 11px; }
+    .clue-icon { color: var(--gold); font-size: 14px; }
+    .clue-empty { color: #8d9692; font-size: 11px; }
+    .room-progress { display: flex; gap: 5px; margin-top: 15px; }
+    .progress-step { height: 2px; flex: 1; background: #ffffff25; }
+    .progress-step.done { background: var(--gold); }
+    .crosshair { position: fixed; z-index: 2; top: 50%; left: 50%; width: 7px; height: 7px; border: 1px solid #eee9dc; border-radius: 50%; box-shadow: 0 0 10px #000; pointer-events: none; transform: translate(-50%, -50%); transition: width .15s, height .15s, background .15s; }
+    .crosshair.active { width: 12px; height: 12px; background: #d7ad6a70; }
+    .bottom-ui { position: fixed; z-index: 3; right: 0; bottom: 0; left: 0; display: flex; flex-direction: column; align-items: center; padding: 0 16px 31px; pointer-events: none; }
+    .target-label { min-height: 20px; margin-bottom: 8px; color: #e5dfd1; font: 10px "DM Mono", monospace; letter-spacing: .12em; text-transform: uppercase; text-shadow: 0 2px 6px #000; }
+    .interact-hint { display: flex; align-items: center; gap: 10px; padding: 10px 15px; border: 1px solid #ffffff27; border-radius: 3px; background: #11191bd9; color: #d5d5ce; font-size: 11px; letter-spacing: .02em; }
+    .key { display: grid; place-items: center; min-width: 22px; height: 22px; padding: 0 5px; border: 1px solid #d7ad6a85; border-radius: 3px; color: var(--gold); font: 10px "DM Mono", monospace; }
+    .controls { position: fixed; z-index: 3; bottom: 28px; left: 30px; color: #d4d3ca; font: 9px "DM Mono", monospace; line-height: 2.2; letter-spacing: .06em; text-shadow: 0 1px 5px #000; }
+    .controls b { color: var(--gold); font-weight: 500; }
+    .screen { position: fixed; z-index: 6; inset: 0; display: grid; place-items: center; padding: 20px; background: #080d11b8; backdrop-filter: blur(7px); }
+    .screen.hidden { display: none; }
+    .card { width: min(440px, 100%); padding: 35px; border: 1px solid #d7ad6a45; background: linear-gradient(145deg, #1d2729, #11191d); box-shadow: 0 25px 100px #0009; }
+    .eyebrow { color: var(--gold); font: 10px "DM Mono", monospace; letter-spacing: .24em; text-transform: uppercase; }
+    .card h1 { margin: 13px 0; font-family: Georgia, serif; font-size: clamp(32px, 6vw, 48px); font-weight: 400; letter-spacing: -.035em; }
+    .card p { color: #b8bfba; font-size: 13px; line-height: 1.8; }
+    .primary, .secondary { min-height: 43px; padding: 0 17px; border: 1px solid #d7ad6a77; border-radius: 2px; background: #d7ad6a; color: #1c1a16; font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; cursor: pointer; transition: background .16s, color .16s; }
+    .primary:hover { background: #e6c78f; }
+    .secondary { border-color: #ffffff2a; background: transparent; color: #e8e4da; }
+    .secondary:hover { border-color: var(--gold); }
+    .card-actions { display: flex; gap: 9px; margin-top: 22px; }
+    .modal-card { position: relative; width: min(390px, 100%); padding: 28px; border: 1px solid #d7ad6a55; background: linear-gradient(145deg, #1c2628, #11191d); box-shadow: 0 25px 100px #000a; }
+    .modal-card h2 { margin: 9px 0 10px; font: 400 26px Georgia, serif; }
+    .modal-copy { color: #bac0ba; font-size: 12px; line-height: 1.75; }
+    .modal-actions { display: flex; gap: 8px; margin-top: 19px; }
+    .modal-actions button { flex: 1; }
+    .keypad-display { min-height: 48px; margin: 16px 0 12px; padding: 11px; border: 1px solid #ffffff25; background: #0c1214; color: var(--gold); font: 22px "DM Mono", monospace; letter-spacing: .35em; text-align: center; }
+    .keypad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; }
+    .keypad button, .symbol-options button { min-height: 42px; border: 1px solid #ffffff24; background: #ffffff0b; color: #e8e4da; font: 13px "DM Mono", monospace; cursor: pointer; }
+    .keypad button:hover, .symbol-options button:hover, .symbol-options button.selected { border-color: var(--gold); background: #d7ad6a22; }
+    .keypad button.submit { border-color: #d7ad6a77; color: var(--gold); }
+    .keypad-message { min-height: 18px; margin-top: 8px; color: #d8b77c; font-size: 11px; }
+    .symbol-options { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 17px 0; }
+    .symbol-options button { min-height: 67px; font-family: "DM Sans", sans-serif; font-size: 11px; }
+    .symbol-options button span { display: block; margin-bottom: 5px; font-size: 23px; }
+    .sequence { min-height: 23px; color: var(--gold); font: 11px "DM Mono", monospace; letter-spacing: .1em; }
+    .note-paper { margin-top: 14px; padding: 18px; border: 1px solid #b6965b5c; background: #cabb9d12; color: #e5dcc8; font: 14px/1.9 Georgia, serif; white-space: pre-line; }
+    .close-x { position: absolute; top: 12px; right: 12px; width: 30px; height: 30px; border: 1px solid #ffffff25; background: transparent; color: #d6d3ca; cursor: pointer; }
+    .toast { position: fixed; z-index: 8; top: 82px; left: 50%; padding: 10px 15px; border: 1px solid #d7ad6a66; background: #11191beF; color: #e9e2d3; font: 11px "DM Mono", monospace; transform: translate(-50%, -12px); opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; }
+    .toast.show { transform: translate(-50%, 0); opacity: 1; }
+    .mobile-pad { position: fixed; z-index: 4; bottom: 24px; left: 20px; display: none; grid-template-columns: repeat(3, 42px); grid-template-rows: repeat(2, 39px); gap: 3px; }
+    .mobile-pad button { border: 1px solid #ffffff44; background: #11191bbf; color: #e6ddca; font-size: 15px; touch-action: none; }
+    .mobile-pad [data-move="forward"] { grid-column: 2; }
+    .mobile-pad [data-move="left"] { grid-column: 1; grid-row: 2; }
+    .mobile-pad [data-move="back"] { grid-column: 2; grid-row: 2; }
+    .mobile-pad [data-move="right"] { grid-column: 3; grid-row: 2; }
+    @media (max-width: 760px) {
+      .topbar { padding: 17px 18px; }
+      .side-panel { top: 83px; right: 14px; width: 185px; padding: 12px; transform: none; }
+      .controls { display: none; }
+      .mobile-pad { display: grid; }
+      .bottom-ui { padding-bottom: 32px; }
+      .interact-hint { margin-left: 145px; }
+      .target-label { margin-left: 140px; }
+      .room-name { font-size: 13px; }
+      .brand-caption { font-size: 8px; }
+    }
+    @media (max-width: 430px) {
+      .side-panel { top: 76px; width: 160px; }
+      .objective { font-size: 11px; }
+      .clue-list { gap: 5px; }
+      .clue-item, .clue-empty { font-size: 10px; }
+      .brand-name { font-size: 11px; }
+      .room-label { max-width: 100px; }
+      .room-kicker { font-size: 8px; }
+      .interact-hint { margin-left: 130px; padding: 8px 10px; font-size: 10px; }
+      .target-label { margin-left: 130px; }
+      .card { padding: 26px; }
+    }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; } }
+  </style>
+  <script type="importmap">
+    { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js" } }
+  </script>
+</head>
+<body>
+  <canvas id="scene" aria-label="First-person 3D escape room. Use WASD to move, mouse to look, and E to interact."></canvas>
+  <div class="vignette"></div>
+  <header class="topbar">
+    <div class="brand"><div class="sigil" aria-hidden="true">✦</div><div><div class="brand-name">The Last Light</div><div class="brand-caption">A HOUSE THAT KEEPS ITS SECRETS</div></div></div>
+    <div class="room-label"><div class="room-kicker" id="room-kicker">ROOM 01 / 03</div><div class="room-name" id="room-name">The Study</div></div>
+  </header>
+  <aside class="side-panel">
+    <div class="panel-heading">Your objective <span>✦</span></div>
+    <p class="objective" id="objective">Find a way out of the study. The old clock seems worth a closer look.</p>
+    <div class="divider"></div>
+    <div class="panel-heading">Collected clues <span id="clue-count">00</span></div>
+    <div class="clue-list" id="clue-list"><span class="clue-empty">Nothing yet. Look closely.</span></div>
+    <div class="room-progress" aria-label="Rooms explored"><div class="progress-step done"></div><div class="progress-step"></div><div class="progress-step"></div></div>
+  </aside>
+  <div class="crosshair" id="crosshair"></div>
+  <div class="controls"><b>W A S D</b> &nbsp; MOVE<br><b>MOUSE</b> &nbsp; LOOK<br><b>E</b> &nbsp; INTERACT &nbsp; <b>ESC</b> RELEASE</div>
+  <div class="mobile-pad" aria-label="Movement controls">
+    <button data-move="forward" aria-label="Move forward">▲</button>
+    <button data-move="left" aria-label="Move left">◀</button>
+    <button data-move="back" aria-label="Move back">▼</button>
+    <button data-move="right" aria-label="Move right">▶</button>
+  </div>
+  <div class="bottom-ui"><div class="target-label" id="target-label"></div><div class="interact-hint"><span class="key">E</span><span id="interact-label">LOOK AROUND</span></div></div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <div class="screen" id="intro">
+    <section class="card">
+      <div class="eyebrow">A first-person escape room</div>
+      <h1>The Last Light</h1>
+      <p>You wake alone in a shuttered old house. Three rooms. A trail of hidden clues. One way out. Search every corner, read what the house left behind, and think before you turn the key.</p>
+      <p><strong>WASD</strong> to move · <strong>Mouse</strong> to look · <strong>E</strong> to interact</p>
+      <div class="card-actions"><button class="primary" id="start-game">Enter the house</button></div>
+    </section>
+  </div>
+  <div class="screen hidden" id="modal-screen" role="dialog" aria-modal="true" aria-labelledby="modal-title"><section class="modal-card" id="modal-card"></section></div>
+  <div class="screen hidden" id="ending">
+    <section class="card">
+      <div class="eyebrow">The door gives way</div>
+      <h1>Out at last.</h1>
+      <p>Cold night air. A sky full of stars. You found every clue, solved the house’s last riddle, and made it out on your own. Some doors are worth opening.</p>
+      <div class="card-actions"><button class="primary" id="play-again">Play again</button></div>
+    </section>
+  </div>
+  <script type="module">
+    import * as THREE from "three";
+
+    const canvas = document.querySelector("#scene");
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.8));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.12;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color("#171918");
+    scene.fog = new THREE.FogExp2("#171918", 0.035);
+    const camera = new THREE.PerspectiveCamera(73, window.innerWidth / window.innerHeight, 0.1, 80);
+    camera.rotation.order = "YXZ";
+    camera.position.set(0, 1.65, 3.8);
+    scene.add(camera);
+    scene.add(new THREE.HemisphereLight("#b5c0c6", "#282018", 1.45));
+    const keyLight = new THREE.DirectionalLight("#f0d4a0", 0.6);
+    keyLight.position.set(-3, 5, 2);
+    keyLight.castShadow = true;
+    keyLight.shadow.mapSize.set(1024, 1024);
+    scene.add(keyLight);
+
+    const playerHands = new THREE.Group();
+    const sleeveMaterial = new THREE.MeshStandardMaterial({ color: "#353b3a", roughness: 0.9 });
+    const skinMaterial = new THREE.MeshStandardMaterial({ color: "#a97c5d", roughness: 0.86 });
+    for (const side of [-1, 1]) {
+      const sleeve = new THREE.Mesh(new THREE.CapsuleGeometry(0.085, 0.42, 4, 8), sleeveMaterial);
+      sleeve.position.set(side * 0.36, -0.48, -0.74);
+      sleeve.rotation.z = side * -0.2;
+      playerHands.add(sleeve);
+      const hand = new THREE.Mesh(new THREE.SphereGeometry(0.09, 12, 8), skinMaterial);
+      hand.position.set(side * 0.28, -0.2, -0.84);
+      playerHands.add(hand);
+    }
+    camera.add(playerHands);
+
+    const ui = {
+      roomKicker: document.querySelector("#room-kicker"),
+      roomName: document.querySelector("#room-name"),
+      objective: document.querySelector("#objective"),
+      clueCount: document.querySelector("#clue-count"),
+      clueList: document.querySelector("#clue-list"),
+      steps: [...document.querySelectorAll(".progress-step")],
+      target: document.querySelector("#target-label"),
+      action: document.querySelector("#interact-label"),
+      crosshair: document.querySelector("#crosshair"),
+      toast: document.querySelector("#toast"),
+      modalScreen: document.querySelector("#modal-screen"),
+      modalCard: document.querySelector("#modal-card")
+    };
+
+    const state = {
+      room: 0, clues: new Set(), unlocked: [false, false, false], opened: [false, false, false],
+      sequence: [], objective: null, yaw: 0, pitch: 0, pointerLocked: false, dragging: false, toastTimer: 0,
+      walkTime: 0, walkBob: 0
+    };
+    const rooms = [
+      { name: "The Study", kicker: "ROOM 01 / 03", objective: "Find a way out of the study. The old clock seems worth a closer look.", color: "#272117", fog: "#171916" },
+      { name: "The Library", kicker: "ROOM 02 / 03", objective: "The next door has a three-digit lock. Search the shelves for the missing number.", color: "#201a17", fog: "#171514" },
+      { name: "The Observatory", kicker: "ROOM 03 / 03", objective: "The way out is close. Find the star chart and set the celestial symbols in order.", color: "#151a22", fog: "#111923" }
+    ];
+
+    const material = (color, roughness = 0.8, metalness = 0) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
+    const mats = {
+      wall: material("#514537"), trim: material("#30271e"), floor: material("#4a3828"), darkFloor: material("#382c22"),
+      wood: material("#4c3322"), woodLight: material("#725034"), metal: material("#89795f", 0.32, 0.72),
+      brass: material("#b38c4e", 0.32, 0.68), paper: material("#bfb08d"), bookA: material("#783c2b"),
+      bookB: material("#35514b"), bookC: material("#8e7040"), stone: material("#716c62"),
+      glass: new THREE.MeshStandardMaterial({ color: "#9fc9c3", roughness: 0.16, metalness: 0.25, transparent: true, opacity: 0.48 }),
+      glow: new THREE.MeshStandardMaterial({ color: "#ffd48a", emissive: "#c27b28", emissiveIntensity: 1.6, roughness: 0.25 })
+    };
+
+    let interactables = [];
+    let roomGroup = new THREE.Group();
+    scene.add(roomGroup);
+    const raycaster = new THREE.Raycaster();
+    const center = new THREE.Vector2(0, 0);
+    const keys = new Set();
+    let currentTarget = null;
+    let previousTime = performance.now();
+
+    function box(parent, name, position, size, mat, interaction = null) {
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(...size), mat);
+      mesh.position.set(...position);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      mesh.name = name;
+      if (interaction) {
+        mesh.userData.interaction = interaction;
+        mesh.userData.label = name;
+        interactables.push(mesh);
+      }
+      parent.add(mesh);
+      return mesh;
+    }
+    function cylinder(parent, name, position, radiusTop, radiusBottom, height, mat, interaction = null, segments = 16) {
+      const mesh = new THREE.Mesh(new THREE.CylinderGeometry(radiusTop, radiusBottom, height, segments), mat);
+      mesh.position.set(...position);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      mesh.name = name;
+      if (interaction) {
+        mesh.userData.interaction = interaction;
+        mesh.userData.label = name;
+        interactables.push(mesh);
+      }
+      parent.add(mesh);
+      return mesh;
+    }
+    function sphere(parent, name, position, radius, mat, interaction = null) {
+      const mesh = new THREE.Mesh(new THREE.SphereGeometry(radius, 18, 12), mat);
+      mesh.position.set(...position);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      mesh.name = name;
+      if (interaction) {
+        mesh.userData.interaction = interaction;
+        mesh.userData.label = name;
+        interactables.push(mesh);
+      }
+      parent.add(mesh);
+      return mesh;
+    }
+    function pointLight(position, color, intensity, distance) {
+      const light = new THREE.PointLight(color, intensity, distance, 1.8);
+      light.position.set(...position);
+      roomGroup.add(light);
+      return light;
+    }
+    function addLamp(x, z, color = "#f4c278") {
+      cylinder(roomGroup, "Lamp stem", [x, 2.5, z], 0.06, 0.05, 0.55, mats.brass);
+      const shade = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.27, 0.2, 16, 1, true), material("#5c4932"));
+      shade.position.set(x, 2.25, z);
+      roomGroup.add(shade);
+      sphere(roomGroup, "Lamp glow", [x, 2.13, z], 0.1, new THREE.MeshStandardMaterial({ color: color, emissive: color, emissiveIntensity: 2.3 }));
+      pointLight([x, 2.08, z], color, 18, 8);
+    }
+    function addRoomShell(index) {
+      roomGroup = new THREE.Group();
+      scene.add(roomGroup);
+      interactables = [];
+      const room = rooms[index];
+      scene.background.set(room.fog);
+      scene.fog.color.set(room.fog);
+      scene.fog.density = 0.033;
+      const wallMat = index === 2 ? material("#333641") : mats.wall;
+      const floorMat = index === 2 ? mats.darkFloor : mats.floor;
+      box(roomGroup, "Floor", [0, -0.13, 0], [10, 0.25, 10], floorMat);
+      box(roomGroup, "Back wall", [0, 1.7, -5], [10, 3.7, 0.24], wallMat);
+      box(roomGroup, "Left wall", [-5, 1.7, 0], [0.24, 3.7, 10], wallMat);
+      box(roomGroup, "Right wall", [5, 1.7, 0], [0.24, 3.7, 10], wallMat);
+      box(roomGroup, "Front wall left", [-3.35, 1.7, 5], [3.3, 3.7, 0.24], wallMat);
+      box(roomGroup, "Front wall right", [3.35, 1.7, 5], [3.3, 3.7, 0.24], wallMat);
+      box(roomGroup, "Front lintel", [0, 3.38, 5], [3.5, 0.34, 0.24], wallMat);
+      box(roomGroup, "Ceiling", [0, 3.62, 0], [10, 0.2, 10], material(index === 2 ? "#24272b" : "#332b23"));
+      for (let x = -4.85; x <= 4.86; x += 0.5) {
+        box(roomGroup, "Floorboard seam", [x, 0.002, 0], [0.012, 0.01, 9.85], mats.darkFloor);
+      }
+      box(roomGroup, "Back skirting", [0, 0.12, -4.82], [9.6, 0.2, 0.12], mats.trim);
+      box(roomGroup, "Back cornice", [0, 3.42, -4.82], [9.6, 0.16, 0.12], mats.trim);
+      box(roomGroup, "Exit frame top", [0, 3.1, -4.76], [2.4, 0.17, 0.18], mats.brass);
+      box(roomGroup, "Exit frame left", [-1.12, 1.6, -4.76], [0.16, 3, 0.18], mats.brass);
+      box(roomGroup, "Exit frame right", [1.12, 1.6, -4.76], [0.16, 3, 0.18], mats.brass);
+      const doorName = index === 2 ? "The front door" : "The locked door";
+      if (state.opened[index]) {
+        const openDoor = box(roomGroup, `${doorName} (open)`, [-0.91, 1.52, -4.58], [2.05, 2.9, 0.16], mats.wood);
+        openDoor.rotation.y = -Math.PI / 2;
+        const passage = new THREE.Mesh(
+          new THREE.PlaneGeometry(1.9, 2.85),
+          new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide })
+        );
+        passage.position.set(0, 1.52, -4.68);
+        passage.userData.interaction = "door";
+        passage.userData.label = doorName;
+        interactables.push(passage);
+        roomGroup.add(passage);
+      } else {
+        box(roomGroup, doorName, [0, 1.52, -4.7], [2.05, 2.9, 0.2], mats.wood, "door");
+        box(roomGroup, "Door inset", [0, 1.55, -4.575], [1.55, 2.4, 0.03], mats.woodLight);
+        for (const x of [-0.39, 0.39]) {
+          box(roomGroup, "Door panel", [x, 1.5, -4.55], [0.55, 0.83, 0.05], mats.wood);
+          box(roomGroup, "Door panel", [x, 2.55, -4.55], [0.55, 0.62, 0.05], mats.wood);
+        }
+        sphere(roomGroup, "Door handle", [0.75, 1.35, -4.48], 0.08, mats.brass);
+        box(roomGroup, "Lock plate", [0.73, 1.72, -4.46], [0.2, 0.32, 0.045], mats.metal);
+        sphere(roomGroup, "Lock keyhole", [0.73, 1.76, -4.425], 0.045, material("#171616"));
+      }
+      addLamp(-3.9, -4.3);
+      addLamp(3.9, -4.3, "#e8b66d");
+      for (const x of [-4.7, 4.7]) {
+        box(roomGroup, "Wall panel moulding", [x, 1.75, -0.2], [0.035, 2.8, 8.9], mats.trim);
+      }
+    }
+    function addPicture(x, y, z, name, interaction) {
+      box(roomGroup, `${name} frame`, [x, y, z], [1.45, 1.05, 0.15], mats.brass);
+      box(roomGroup, `${name} canvas`, [x, y, z + 0.09], [1.24, 0.84, 0.035], material("#39372e"));
+      const art = new THREE.Mesh(new THREE.CircleGeometry(0.25, 24), material("#8b7651"));
+      art.position.set(x, y, z + 0.13);
+      roomGroup.add(art);
+      box(roomGroup, name, [x, y, z + 0.15], [1.35, 0.94, 0.12], material("#655744"), interaction);
+    }
+    function buildStudy() {
+      addRoomShell(0);
+      // The solitary character is suggested by their reflection in the framed glass, not a second NPC.
+      box(roomGroup, "Writing desk", [-2.4, 0.86, -2.05], [2.7, 0.16, 1.15], mats.woodLight);
+      for (const x of [-3.55, -1.25]) for (const z of [-2.48, -1.62]) box(roomGroup, "Desk leg", [x, 0.43, z], [0.12, 0.82, 0.12], mats.wood);
+      box(roomGroup, "Desk drawer", [-2.4, 0.67, -1.46], [1.5, 0.26, 0.12], mats.wood, "journal");
+      sphere(roomGroup, "Drawer pull", [-2.4, 0.68, -1.37], 0.045, mats.brass);
+      box(roomGroup, "Open journal", [-2.7, 0.98, -2.15], [0.6, 0.035, 0.42], mats.paper, "journal");
+      box(roomGroup, "Brass pocket watch", [-1.72, 1.02, -2.15], [0.26, 0.08, 0.26], mats.brass, "clock");
+      cylinder(roomGroup, "Watch crown", [-1.72, 1.09, -2.15], 0.045, 0.045, 0.08, mats.brass);
+      addPicture(-2.2, 2.35, -4.65, "Portrait in the glass", "portrait");
+      box(roomGroup, "Writing chair", [-2.35, 0.55, -0.98], [0.76, 0.12, 0.68], mats.wood);
+      box(roomGroup, "Chair back", [-2.35, 1.05, -0.7], [0.76, 0.92, 0.12], mats.wood);
+      box(roomGroup, "Tall cabinet", [3.5, 1.35, -3.2], [1.35, 2.7, 0.75], mats.wood);
+      box(roomGroup, "Cabinet door", [3.5, 1.38, -2.79], [1.13, 2.36, 0.06], mats.woodLight, "cabinet");
+      for (const y of [0.55, 1.17, 1.8, 2.42]) box(roomGroup, "Cabinet moulding", [3.5, y, -2.73], [1.08, 0.035, 0.05], mats.brass);
+      sphere(roomGroup, "Cabinet knob", [3.93, 1.45, -2.68], 0.055, mats.brass);
+      box(roomGroup, "Rug", [0, 0.02, 0.4], [4.1, 0.05, 3], material("#633e30"));
+      box(roomGroup, "Rug border", [0, 0.05, 0.4], [3.85, 0.025, 2.76], mats.brass);
+      box(roomGroup, "Air vent", [1.3, 0.35, -4.72], [0.75, 0.38, 0.04], mats.metal, "vent");
+      for (let y = 0.21; y <= 0.49; y += 0.07) box(roomGroup, "Vent slat", [1.3, y, -4.685], [0.62, 0.025, 0.02], mats.trim);
+      addLamp(-2.4, -2.05);
+    }
+    function buildLibrary() {
+      addRoomShell(1);
+      for (const x of [-3.65, 3.65]) {
+        box(roomGroup, "Bookcase", [x, 1.65, -3.8], [2.05, 3.15, 0.62], mats.wood);
+        box(roomGroup, "Bookcase backing", [x, 1.62, -3.46], [1.86, 2.88, 0.05], mats.woodLight);
+        for (const y of [0.48, 1.15, 1.82, 2.49, 3.12]) box(roomGroup, "Bookcase shelf", [x, y, -3.23], [2.08, 0.1, 0.68], mats.woodLight);
+        const colors = [mats.bookA, mats.bookB, mats.bookC, mats.woodLight];
+        for (let row = 0; row < 4; row++) {
+          for (let b = 0; b < 7; b++) {
+            const w = 0.14 + (b % 3) * 0.035;
+            const book = box(roomGroup, "Old book", [x - 0.78 + b * 0.24, 0.74 + row * 0.67 + (b % 2) * 0.04, -3.2], [w, 0.43 + (b % 3) * 0.09, 0.34], colors[(b + row) % colors.length]);
+            if (x < 0 && row === 1 && b === 3) {
+              book.userData.interaction = "cipher";
+              book.userData.label = "Loose book";
+              interactables.push(book);
+            }
+          }
+        }
+      }
+      box(roomGroup, "Reading table", [0, 0.86, -1.55], [2.1, 0.15, 1.1], mats.woodLight);
+      for (const x of [-0.85, 0.85]) for (const z of [-1.95, -1.15]) box(roomGroup, "Table leg", [x, 0.42, z], [0.12, 0.82, 0.12], mats.wood);
+      cylinder(roomGroup, "Globe stand", [0, 1.08, -1.52], 0.16, 0.18, 0.26, mats.brass);
+      const globe = sphere(roomGroup, "Celestial globe", [0, 1.52, -1.52], 0.48, material("#53615a", 0.48, 0.15), "globe");
+      globe.rotation.z = 0.22;
+      for (let i = 0; i < 7; i++) {
+        const latitude = (i - 3) * 0.1;
+        const line = new THREE.Mesh(new THREE.TorusGeometry(Math.sqrt(0.48 ** 2 - latitude ** 2), 0.008, 5, 48), mats.brass);
+        line.position.set(0, 1.52 + latitude, -1.52);
+        roomGroup.add(line);
+      }
+      box(roomGroup, "Reading chair", [0, 0.52, -0.25], [0.8, 0.12, 0.7], mats.wood);
+      box(roomGroup, "Chair back", [0, 1, 0.02], [0.8, 0.88, 0.12], mats.wood);
+      addPicture(0, 2.37, -4.65, "The astronomer's portrait", "portrait");
+      box(roomGroup, "Iron floor safe", [1.8, 0.49, -0.15], [0.8, 0.92, 0.72], mats.metal, "safe");
+      cylinder(roomGroup, "Safe dial", [1.8, 0.55, 0.235], 0.16, 0.16, 0.06, mats.brass, "safe");
+      box(roomGroup, "Runner rug", [0, 0.02, 1.2], [3.8, 0.05, 2.5], material("#30433d"));
+      addLamp(0, -1.55, "#e8bd7c");
+    }
+    function buildObservatory() {
+      addRoomShell(2);
+      box(roomGroup, "Telescope tripod", [0, 0.86, -1.5], [1.2, 0.12, 1.1], mats.metal);
+      for (let i = 0; i < 3; i++) {
+        const a = i * Math.PI * 2 / 3;
+        const leg = cylinder(roomGroup, "Tripod leg", [Math.cos(a) * 0.42, 0.46, -1.5 + Math.sin(a) * 0.42], 0.045, 0.06, 0.9, mats.metal);
+        leg.rotation.z = Math.cos(a) * 0.38;
+        leg.rotation.x = Math.sin(a) * 0.38;
+      }
+      const telescope = cylinder(roomGroup, "Telescope", [0.15, 1.7, -1.72], 0.14, 0.2, 2.2, mats.metal, "telescope", 20);
+      telescope.rotation.x = -0.75;
+      telescope.rotation.z = -0.08;
+      const lens = cylinder(roomGroup, "Telescope lens", [0.3, 2.35, -2.26], 0.16, 0.16, 0.06, mats.glass, "telescope", 20);
+      lens.rotation.x = -0.75;
+      box(roomGroup, "Star chart table", [-2.65, 0.85, -2.35], [2.2, 0.15, 1.2], mats.woodLight);
+      for (const x of [-3.5, -1.8]) for (const z of [-2.78, -1.92]) box(roomGroup, "Table leg", [x, 0.42, z], [0.12, 0.8, 0.12], mats.wood);
+      box(roomGroup, "Star chart", [-2.65, 0.96, -2.28], [1.05, 0.025, 0.76], material("#c8b58c"), "chart");
+      for (const [x, y] of [[-2.95, 1.02], [-2.74, 1.04], [-2.48, 1.02], [-2.3, 1.06], [-2.63, 1.03]]) {
+        sphere(roomGroup, "Chart star", [x, y, -2.28 + (y - 1.02) * 2], 0.035, mats.glow);
+      }
+      addPicture(-2.7, 2.38, -4.65, "Moon phase painting", "moon");
+      box(roomGroup, "Astrolabe stand", [2.7, 0.7, -2.2], [0.82, 1.35, 0.82], mats.wood);
+      cylinder(roomGroup, "Astrolabe", [2.7, 1.62, -2.2], 0.52, 0.52, 0.09, mats.brass, "astrolabe", 32);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.4, 0.018, 6, 48), mats.metal);
+      ring.position.set(2.7, 1.65, -2.13);
+      roomGroup.add(ring);
+      sphere(roomGroup, "Astrolabe star", [2.7, 1.65, -2.1], 0.09, mats.glow);
+      box(roomGroup, "Observatory rug", [0, 0.02, 1.1], [4.1, 0.05, 2.7], material("#303944"));
+      addLamp(-3.9, -4.25, "#9caed4");
+      addLamp(3.9, -4.25, "#9caed4");
+      const sky = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 6), mats.glow);
+      sky.position.set(-2.2, 3.1, -4.68);
+      roomGroup.add(sky);
+    }
+
+    function updateHud() {
+      const room = rooms[state.room];
+      ui.roomKicker.textContent = room.kicker;
+      ui.roomName.textContent = room.name;
+      ui.objective.textContent = state.objective || room.objective;
+      ui.steps.forEach((step, index) => step.classList.toggle("done", index <= state.room));
+      ui.clueCount.textContent = String(state.clues.size).padStart(2, "0");
+      ui.clueList.innerHTML = state.clues.size
+        ? [...state.clues].map(clue => `<div class="clue-item"><span class="clue-icon">✦</span>${clue}</div>`).join("")
+        : '<span class="clue-empty">Nothing yet. Look closely.</span>';
+    }
+    function setObjective(text) {
+      state.objective = text;
+      ui.objective.textContent = text;
+    }
+    function toast(message) {
+      ui.toast.textContent = message;
+      ui.toast.classList.add("show");
+      clearTimeout(state.toastTimer);
+      state.toastTimer = setTimeout(() => ui.toast.classList.remove("show"), 2400);
+    }
+    function addClue(name) {
+      if (state.clues.has(name)) return false;
+      state.clues.add(name);
+      updateHud();
+      toast(`CLUE RECOVERED  ·  ${name}`);
+      return true;
+    }
+    function showNote(title, copy, note) {
+      ui.modalCard.innerHTML = `<button class="close-x" aria-label="Close">×</button><div class="eyebrow">Field notes</div><h2 id="modal-title">${title}</h2><p class="modal-copy">${copy}</p><div class="note-paper">${note}</div><div class="modal-actions"><button class="primary" data-close>Close notes</button></div>`;
+      openModal();
+      ui.modalCard.querySelectorAll("[data-close], .close-x").forEach(button => button.addEventListener("click", closeModal));
+    }
+    function openModal() {
+      ui.modalScreen.classList.remove("hidden");
+      document.exitPointerLock?.();
+    }
+    function closeModal() {
+      ui.modalScreen.classList.add("hidden");
+      ui.modalCard.innerHTML = "";
+      state.sequence = [];
+      camera.position.y = 1.65;
+    }
+    function openKeypad(roomIndex) {
+      let value = "";
+      const code = roomIndex === 0 ? "314" : "582";
+      const label = roomIndex === 0 ? "Study door" : "Library door";
+      ui.modalCard.innerHTML = `<button class="close-x" aria-label="Close">×</button><div class="eyebrow">Mechanical combination lock</div><h2 id="modal-title">${label}</h2><p class="modal-copy">Three brass tumblers. The clue you found may tell you how to set them.</p><div class="keypad-display" aria-live="polite">— — —</div><div class="keypad">${[1,2,3,4,5,6,7,8,9,"clear",0,"enter"].map(key => `<button class="${key === "enter" ? "submit" : ""}" data-key="${key}">${key === "clear" ? "CLEAR" : key === "enter" ? "TURN" : key}</button>`).join("")}</div><div class="keypad-message" aria-live="polite"></div>`;
+      openModal();
+      const display = ui.modalCard.querySelector(".keypad-display");
+      const message = ui.modalCard.querySelector(".keypad-message");
+      ui.modalCard.querySelectorAll("[data-key]").forEach(button => button.addEventListener("click", () => {
+        const key = button.dataset.key;
+        if (key === "clear") value = "";
+        else if (key === "enter") {
+          if (value === code) {
+            state.unlocked[roomIndex] = true;
+            state.opened[roomIndex] = true;
+            closeModal();
+            toast("THE LOCK CLICKS OPEN");
+            rebuildRoom();
+            setObjective(roomIndex === 0 ? "The library is open. Find the loose book and learn the next combination." : "The observatory door is open. Find the star chart to learn the final sequence.");
+          } else {
+            message.textContent = "The tumblers resist. Try another combination.";
+            value = "";
+          }
+        } else if (value.length < 3) value += key;
+        display.textContent = value.padEnd(3, "—").split("").join(" ");
+      }));
+      ui.modalCard.querySelector(".close-x").addEventListener("click", closeModal);
+    }
+    function openSymbolPuzzle() {
+      state.sequence = [];
+      const symbols = [["☼", "SUN"], ["☾", "MOON"], ["✦", "STAR"]];
+      ui.modalCard.innerHTML = `<button class="close-x" aria-label="Close">×</button><div class="eyebrow">The final mechanism</div><h2 id="modal-title">Set the heavens</h2><p class="modal-copy">The chart shows the order in which the night comes alive. Choose all three symbols in sequence.</p><div class="sequence" aria-live="polite">YOUR SEQUENCE: — — —</div><div class="symbol-options">${symbols.map(([icon, name]) => `<button data-symbol="${name}"><span>${icon}</span>${name}</button>`).join("")}</div><div class="keypad-message" aria-live="polite"></div><div class="modal-actions"><button class="secondary" data-reset>Reset sequence</button><button class="primary" data-check>Set mechanism</button></div>`;
+      openModal();
+      const sequence = ui.modalCard.querySelector(".sequence");
+      const message = ui.modalCard.querySelector(".keypad-message");
+      const renderSequence = () => { sequence.textContent = `YOUR SEQUENCE: ${state.sequence.length ? state.sequence.join("  ·  ") : "— — —"}`; };
+      ui.modalCard.querySelectorAll("[data-symbol]").forEach(button => button.addEventListener("click", () => {
+        if (state.sequence.length < 3) state.sequence.push(button.dataset.symbol);
+        renderSequence();
+      }));
+      ui.modalCard.querySelector("[data-reset]").addEventListener("click", () => { state.sequence = []; message.textContent = ""; renderSequence(); });
+      ui.modalCard.querySelector("[data-check]").addEventListener("click", () => {
+        if (state.sequence.join(",") === "SUN,MOON,STAR") {
+          state.unlocked[2] = true;
+          state.opened[2] = true;
+          closeModal();
+          toast("THE LAST LOCK FALLS AWAY");
+          rebuildRoom();
+          setObjective("The front door is open. Take a breath, then step outside.");
+        } else {
+          state.sequence = [];
+          renderSequence();
+          message.textContent = "Not quite. Look again at the chart and the moon phases.";
+        }
+      });
+      ui.modalCard.querySelector(".close-x").addEventListener("click", closeModal);
+    }
+    function interact(id) {
+      if (id === "door") {
+        if (state.opened[state.room]) {
+          if (state.room === 2) {
+            document.querySelector("#ending").classList.remove("hidden");
+            document.exitPointerLock?.();
+          } else {
+            state.room += 1;
+            camera.position.set(0, 1.65, 3.8);
+            state.yaw = 0;
+            state.pitch = 0;
+            state.objective = rooms[state.room].objective;
+            camera.rotation.set(0, 0, 0);
+            rebuildRoom();
+            updateHud();
+            toast(`ENTERING  ·  ${rooms[state.room].name.toUpperCase()}`);
+          }
+          return;
+        }
+        if (state.room < 2) {
+          openKeypad(state.room);
+          return;
+        }
+        if (!state.clues.has("Star chart")) {
+          toast("The symbols need an order. Find the chart.");
+          return;
+        }
+        openSymbolPuzzle();
+        return;
+      }
+      if (id === "clock") {
+        addClue("Stopped pocket watch");
+        showNote("The pocket watch", "A tiny inscription circles the worn brass face.", "“I never forget pi.\nThree numbers. No more.”\n\nThe hands are fixed in place, almost deliberately.");
+      } else if (id === "journal") {
+        addClue("A page from the journal");
+        showNote("A torn journal page", "The handwriting is cramped and hurried.", "The first lock is a test of patience.\nNot the hour, not the minute — only the number the old watchmaker loved.\n\nHe always said it was the key to everything.");
+      } else if (id === "portrait") {
+        addClue("Portrait inscription");
+        showNote("The portrait's inscription", "A name has been scratched into the lower edge of the frame.", "“For E. Vale — who watched the stars from here.”\n\nSomeone has scratched a tiny three-pointed star beside the name.");
+      } else if (id === "cabinet") {
+        addClue("A hidden scrap");
+        showNote("Inside the cabinet", "Behind the loose panel, a scrap of paper has been folded into the corner.", "“The watch gives you the first answer.\nWhat comes next is hiding among the spines.”");
+      } else if (id === "vent") {
+        addClue("Dusty brass shaving");
+        showNote("Behind the vent", "There is no key — only a thin curl of freshly shaved brass.", "Someone has worked on the lock recently.\nThe door is meant to be opened.");
+      } else if (id === "cipher") {
+        addClue("The loose book");
+        showNote("The book with the broken spine", "Three pages have been marked in the same hand.", "“Five winters at the house.\nEight years in the tower.\nTwo stars still missing.”\n\nA small note beneath it: “Read in the order written.”");
+        setObjective("The book gives you a three-digit sequence. Try it on the library door.");
+      } else if (id === "globe") {
+        addClue("The celestial globe");
+        showNote("The globe", "The constellations on the globe are worn smooth except for three.", "A tiny sun, a crescent moon, and a star have been engraved in a line.\n\nThe crescent has been rubbed almost clean.");
+      } else if (id === "safe") {
+        if (!state.unlocked[1]) {
+          toast("The safe is stuck fast. The loose book may know why.");
+        } else {
+          addClue("The safe's keepsake");
+          showNote("The open safe", "The dial slips, then the safe swings open.", "A note inside reads:\n“Up first, shadow second, the north star last.\nThat is how you find your way home.”");
+        }
+      } else if (id === "telescope") {
+        addClue("Telescope observation");
+        showNote("Through the telescope", "Clouds part above the roof. Three lights appear, one after another.", "First: a bright sun sinking low.\nThen: the crescent moon.\nLast: the North Star.");
+      } else if (id === "chart") {
+        addClue("Star chart");
+        setObjective("The chart gives you the final order: sun, moon, star. Use it at the front door.");
+        showNote("The star chart", "Three constellations have been marked in a careful sequence.", "☼  →  ☾  →  ✦\n\nThe sun. Then the moon. Then the star.\nThe front door's mechanism must follow the same order.");
+      } else if (id === "moon") {
+        addClue("Moon phase painting");
+        showNote("The phases of the moon", "A silver crescent is painted above a darkened horizon.", "“The moon follows the last light of day.”\n\nA tiny arrow points from the sun, to the crescent, to a star.");
+      } else if (id === "astrolabe") {
+        toast(state.unlocked[2] ? "The astrolabe is aligned. The door is waiting." : "The brass rings can turn. The front door mechanism may be connected.");
+        if (state.clues.has("Star chart")) openSymbolPuzzle();
+      }
+    }
+    function rebuildRoom() {
+      scene.remove(roomGroup);
+      if (state.room === 0) buildStudy();
+      else if (state.room === 1) buildLibrary();
+      else buildObservatory();
+      updateHud();
+    }
+
+    function lookAtTarget() {
+      raycaster.setFromCamera(center, camera);
+      const intersections = raycaster.intersectObjects(interactables, false);
+      const hit = intersections.find(item => item.distance < 3.7);
+      currentTarget = hit ? hit.object : null;
+      ui.crosshair.classList.toggle("active", Boolean(currentTarget));
+      ui.target.textContent = currentTarget ? currentTarget.userData.label : "";
+      ui.action.textContent = currentTarget ? "INTERACT" : "LOOK AROUND";
+    }
+    function triggerInteract() {
+      if (!document.querySelector("#intro").classList.contains("hidden") || !ui.modalScreen.classList.contains("hidden")) return;
+      if (currentTarget) interact(currentTarget.userData.interaction);
+    }
+    function updateMovement(delta) {
+      if (!state.pointerLocked && !state.dragging && !document.querySelector("#intro").classList.contains("hidden")) return;
+      const forward = Number(keys.has("w") || keys.has("arrowup")) - Number(keys.has("s") || keys.has("arrowdown"));
+      const strafe = Number(keys.has("d") || keys.has("arrowright")) - Number(keys.has("a") || keys.has("arrowleft"));
+      const moving = Boolean(forward || strafe);
+      if (moving) {
+        const speed = 2.35 * delta;
+        const direction = new THREE.Vector3();
+        camera.getWorldDirection(direction);
+        direction.y = 0;
+        direction.normalize();
+        const side = new THREE.Vector3(-direction.z, 0, direction.x);
+        camera.position.addScaledVector(direction, forward * speed);
+        camera.position.addScaledVector(side, strafe * speed);
+        camera.position.x = THREE.MathUtils.clamp(camera.position.x, -4.35, 4.35);
+        camera.position.z = THREE.MathUtils.clamp(camera.position.z, -4.25, 4.25);
+        state.walkTime += delta * 10;
+      }
+      state.walkBob = THREE.MathUtils.damp(state.walkBob, moving ? 1 : 0, 8, delta);
+      playerHands.position.y = Math.sin(state.walkTime * 2) * 0.018 * state.walkBob;
+      playerHands.position.x = strafe * 0.018 * state.walkBob;
+      camera.position.y = 1.65 + Math.abs(Math.sin(state.walkTime)) * 0.018 * state.walkBob;
+    }
+    function animate(now) {
+      requestAnimationFrame(animate);
+      const delta = Math.min((now - previousTime) / 1000, 0.05);
+      previousTime = now;
+      updateMovement(delta);
+      lookAtTarget();
+      renderer.render(scene, camera);
+    }
+    function resize() {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.8));
+    }
+
+    document.querySelector("#start-game").addEventListener("click", () => {
+      document.querySelector("#intro").classList.add("hidden");
+      camera.position.set(0, 1.65, 3.8);
+      rebuildRoom();
+      canvas.requestPointerLock?.();
+      toast("You are alone. Search the room carefully.");
+    });
+    document.querySelector("#play-again").addEventListener("click", () => window.location.reload());
+    document.addEventListener("pointerlockchange", () => { state.pointerLocked = document.pointerLockElement === canvas; });
+    document.addEventListener("mousemove", event => {
+      if (!state.pointerLocked) return;
+      state.yaw -= event.movementX * 0.0022;
+      state.pitch = THREE.MathUtils.clamp(state.pitch - event.movementY * 0.0022, -1.15, 1.15);
+      camera.rotation.set(state.pitch, state.yaw, 0);
+    });
+    canvas.addEventListener("pointerdown", event => {
+      if (state.pointerLocked || event.pointerType === "touch") return;
+      state.dragging = true;
+      canvas.setPointerCapture(event.pointerId);
+    });
+    canvas.addEventListener("pointermove", event => {
+      if (!state.dragging || state.pointerLocked) return;
+      state.yaw -= event.movementX * 0.0022;
+      state.pitch = THREE.MathUtils.clamp(state.pitch - event.movementY * 0.0022, -1.15, 1.15);
+      camera.rotation.set(state.pitch, state.yaw, 0);
+    });
+    canvas.addEventListener("pointerup", () => { state.dragging = false; });
+    canvas.addEventListener("touchstart", event => {
+      if (event.touches.length) {
+        state.touchX = event.touches[0].clientX;
+        state.touchY = event.touches[0].clientY;
+      }
+    }, { passive: true });
+    canvas.addEventListener("touchmove", event => {
+      if (event.touches.length !== 1 || state.touchX === undefined) return;
+      const touch = event.touches[0];
+      state.yaw -= (touch.clientX - state.touchX) * 0.004;
+      state.pitch = THREE.MathUtils.clamp(state.pitch - (touch.clientY - state.touchY) * 0.004, -1.15, 1.15);
+      state.touchX = touch.clientX;
+      state.touchY = touch.clientY;
+      camera.rotation.set(state.pitch, state.yaw, 0);
+    }, { passive: true });
+    document.querySelectorAll("[data-move]").forEach(button => {
+      const key = { forward: "w", back: "s", left: "a", right: "d" }[button.dataset.move];
+      button.addEventListener("pointerdown", event => { event.preventDefault(); keys.add(key); });
+      for (const type of ["pointerup", "pointerleave", "pointercancel"]) button.addEventListener(type, () => keys.delete(key));
+    });
+    window.addEventListener("keydown", event => {
+      const key = event.key.toLowerCase();
+      if (["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright"].includes(key)) {
+        keys.add(key);
+        if (key.startsWith("arrow")) event.preventDefault();
+      }
+      if (key === "e" || key === "enter") triggerInteract();
+      if (key === "escape" && !ui.modalScreen.classList.contains("hidden")) closeModal();
+    });
+    window.addEventListener("keyup", event => keys.delete(event.key.toLowerCase()));
+    window.addEventListener("blur", () => keys.clear());
+    ui.modalScreen.addEventListener("click", event => { if (event.target === ui.modalScreen) closeModal(); });
+    window.addEventListener("resize", resize);
+    rebuildRoom();
+    animate(performance.now());
+  </script>
+</body>
+</html>
